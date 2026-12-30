@@ -1,0 +1,51 @@
+
+name: Build Angelic Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Extract source
+        shell: pwsh
+        run: |
+          Expand-Archive -Path "Angelic_Source_Phase06_F3_F4_ClickFix.zip" -DestinationPath "source" -Force
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S source/TriggerbotEcosystem -B build -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Build Angelic
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Package EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package
+          Copy-Item "build/Release/Angelic.exe" "package/"
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --compiler-runtime "package/Angelic.exe"
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Angelic-Windows-x64
+          path: package/
+          if-no-files-found: error
